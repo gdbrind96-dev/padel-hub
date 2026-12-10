@@ -1,0 +1,224 @@
+(function (global) {
+  "use strict";
+
+  const STORAGE_KEY = "padel-hub.matches.v1";
+  const PLAYERS = ["George", "Amy"];
+
+  function localDateString(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+  }
+
+  function makeDate(daysAgo, referenceDate) {
+    const date = new Date(referenceDate || Date.now());
+    date.setDate(date.getDate() - daysAgo);
+    return localDateString(date);
+  }
+
+  function createDemoMatches(referenceDate) {
+    return [
+      { id: "demo-1", date: makeDate(2, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Mia", "Sam"], ourSets: [[6, 4], [6, 3]] },
+      { id: "demo-2", date: makeDate(5, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Alex", opponents: ["Jamie", "Chris"], ourSets: [[6, 3], [4, 6], [3, 6]] },
+      { id: "demo-3", date: makeDate(8, referenceDate), venue: "Riverside Courts", players: ["Amy"], partner: "Taylor", opponents: ["Morgan", "Jess"], ourSets: [[6, 2], [6, 4]] },
+      { id: "demo-4", date: makeDate(12, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Riley", "Jordan"], ourSets: [[6, 7], [6, 4], [6, 4]] },
+      { id: "demo-5", date: makeDate(16, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Amy", opponents: ["Casey", "Robin"], ourSets: [[4, 6], [5, 7]] }
+    ];
+  }
+
+  function parseSetScore(value) {
+    if (typeof value !== "string" || !value.trim()) {
+      throw new Error("Enter the games score for each set, for example 6-4, 6-3.");
+    }
+
+    const entries = value.split(",").map(function (item) { return item.trim(); });
+    if (entries.length < 2 || entries.length > 3 || entries.some(function (item) { return !item; })) {
+      throw new Error("A padel match score needs two or three complete sets.");
+    }
+
+    const sets = entries.map(function (entry) {
+      const score = entry.match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);
+      if (!score) {
+        throw new Error("Use a score for every set, like 6-4, 3-6, 6-2.");
+      }
+
+      const ours = Number(score[1]);
+      const theirs = Number(score[2]);
+      const isRegularSet = Math.max(ours, theirs) === 6 && Math.min(ours, theirs) <= 4;
+      const isLongSet = Math.max(ours, theirs) === 7 && (Math.min(ours, theirs) === 5 || Math.min(ours, theirs) === 6);
+      if (!isRegularSet && !isLongSet) {
+        throw new Error("Each set must have a valid score, such as 6-3, 7-5, or 7-6.");
+      }
+
+      return [ours, theirs];
+    });
+
+    const ourWins = sets.filter(function (set) { return set[0] > set[1]; }).length;
+    const theirWins = sets.length - ourWins;
+    if (!((sets.length === 2 && (ourWins === 2 || theirWins === 2)) ||
+      (sets.length === 3 && ourWins === 2 && theirWins === 1) ||
+      (sets.length === 3 && theirWins === 2 && ourWins === 1))) {
+      throw new Error("The set scores must add up to a completed best-of-three match.");
+    }
+
+    return sets;
+  }
+
+  function validateMatch(match) {
+    if (!match || typeof match !== "object") {
+      throw new Error("Match details are incomplete.");
+    }
+    if (typeof match.id !== "string" || !match.id) {
+      throw new Error("This match is missing its record ID.");
+    }
+    const dateParts = typeof match.date === "string" ? match.date.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+    const parsedDate = dateParts ? new Date(match.date + "T00:00:00") : null;
+    if (!dateParts || Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.getFullYear() !== Number(dateParts[1]) ||
+      parsedDate.getMonth() + 1 !== Number(dateParts[2]) ||
+      parsedDate.getDate() !== Number(dateParts[3])) {
+      throw new Error("Choose a valid match date.");
+    }
+    if (typeof match.venue !== "string" || !match.venue.trim() || match.venue.length > 60) {
+      throw new Error("Enter a court or club name (up to 60 characters).");
+    }
+    if (!Array.isArray(match.players) || match.players.length < 1 || match.players.length > 2 ||
+      match.players.some(function (name) { return PLAYERS.indexOf(name) === -1; }) ||
+      new Set(match.players).size !== match.players.length) {
+      throw new Error("Choose George, Amy, or both as the players on your side.");
+    }
+    if (typeof match.partner !== "string" || match.partner.trim().length > 40) {
+      throw new Error("Partner names must be 40 characters or fewer.");
+    }
+    if ((match.players.length === 1 && !match.partner.trim()) ||
+      (match.players.length === 2 && match.partner.trim())) {
+      throw new Error("Add a partner when George or Amy plays alone; leave it blank when they play together.");
+    }
+    if (!Array.isArray(match.opponents) || match.opponents.length !== 2 ||
+      match.opponents.some(function (name) { return typeof name !== "string" || !name.trim() || name.trim().length > 40; })) {
+      throw new Error("Enter the names of both opponents.");
+    }
+    if (!Array.isArray(match.ourSets) || match.ourSets.length < 2 || match.ourSets.length > 3) {
+      throw new Error("Enter two or three set scores.");
+    }
+    const parsedScore = parseSetScore(match.ourSets.map(function (set) {
+      if (!Array.isArray(set) || set.length !== 2) {
+        throw new Error("A saved match contains an invalid set score.");
+      }
+      return set[0] + "-" + set[1];
+    }).join(", "));
+    return {
+      id: match.id,
+      date: match.date,
+      venue: match.venue.trim(),
+      players: match.players.slice(),
+      partner: match.partner.trim(),
+      opponents: match.opponents.map(function (name) { return name.trim(); }),
+      ourSets: parsedScore
+    };
+  }
+
+  function createMatch(input) {
+    const selectedPlayers = Array.isArray(input.players) ? input.players.slice() : [];
+    const opponents = typeof input.opponents === "string" ?
+      input.opponents.split(",").map(function (name) { return name.trim(); }).filter(Boolean) : [];
+    const match = {
+      id: "match-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      date: input.date,
+      venue: typeof input.venue === "string" ? input.venue.trim() : "",
+      players: selectedPlayers,
+      partner: typeof input.partner === "string" ? input.partner.trim() : "",
+      opponents: opponents,
+      ourSets: parseSetScore(input.score)
+    };
+    if (opponents.length !== 2) {
+      throw new Error("Enter two opponent names separated by a comma.");
+    }
+    return validateMatch(match);
+  }
+
+  function isWin(match) {
+    const ourSetsWon = match.ourSets.filter(function (set) { return set[0] > set[1]; }).length;
+    return ourSetsWon === 2;
+  }
+
+  function getPlayerStats(matches, player) {
+    const played = matches.filter(function (match) { return match.players.indexOf(player) !== -1; });
+    const wins = played.filter(isWin).length;
+    return {
+      matches: played.length,
+      wins: wins,
+      losses: played.length - wins,
+      winRate: played.length ? Math.round((wins / played.length) * 100) : 0
+    };
+  }
+
+  function getSummary(matches) {
+    const ordered = matches.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+    const wins = ordered.filter(isWin).length;
+    let streak = 0;
+    let streakResult = null;
+    for (let index = 0; index < ordered.length; index += 1) {
+      const result = isWin(ordered[index]);
+      if (streakResult === null) {
+        streakResult = result;
+      }
+      if (result !== streakResult) {
+        break;
+      }
+      streak += 1;
+    }
+    return {
+      matches: ordered.length,
+      wins: wins,
+      losses: ordered.length - wins,
+      winRate: ordered.length ? Math.round((wins / ordered.length) * 100) : 0,
+      streak: streak,
+      streakWon: streakResult
+    };
+  }
+
+  function loadMatches(storage) {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw === null) {
+      return null;
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch (error) {
+      throw new Error("Saved match data could not be read. Use Restore demo to start a fresh tracker.");
+    }
+    if (!payload || payload.version !== 1 || !Array.isArray(payload.matches)) {
+      throw new Error("Saved match data has an unsupported format. Use Restore demo to start a fresh tracker.");
+    }
+    return payload.matches.map(validateMatch);
+  }
+
+  function saveMatches(storage, matches) {
+    const safeMatches = matches.map(validateMatch);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, matches: safeMatches }));
+  }
+
+  function clearSavedMatches(storage) {
+    storage.removeItem(STORAGE_KEY);
+  }
+
+  global.PadelHubDomain = {
+    STORAGE_KEY: STORAGE_KEY,
+    PLAYERS: PLAYERS.slice(),
+    localDateString: localDateString,
+    createDemoMatches: createDemoMatches,
+    parseSetScore: parseSetScore,
+    validateMatch: validateMatch,
+    createMatch: createMatch,
+    isWin: isWin,
+    getPlayerStats: getPlayerStats,
+    getSummary: getSummary,
+    loadMatches: loadMatches,
+    saveMatches: saveMatches,
+    clearSavedMatches: clearSavedMatches
+  };
+}(window));

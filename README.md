@@ -1,2 +1,52 @@
-# padel-hub
-To track all things padel for the brindlees
+# Padel Hub
+
+A mobile-first padel match tracker for George and Amy. Log matches, see recent results, and follow each player's stats from one personal scorebook.
+
+## What it does
+
+- Shows example matches, season stats, and player profiles for George and Amy.
+- Records matches with George and Amy together, or either player with another partner.
+- Tracks the court, date, opponents, set scores, and match result.
+- Filters match history by George, Amy, or matches they played together.
+- Calculates match counts, wins, win rates, and the current streak from the scorebook.
+- Saves your matches in this browser using local storage.
+
+The initial matches are examples for preview only; they are not live results. Saving your first match starts a new personal scorebook and replaces the examples. Your saved matches stay in this browser and are not shared or synced to another device. **Restore demo** clears the saved matches in this browser and brings the examples back.
+
+Playtomic, court availability, tournaments, and Americano sessions are not part of this first version.
+
+## Run it in VS Code
+
+This is a static website built with HTML, CSS, and JavaScript. It has no package installation or build step.
+
+1. Open this project folder in VS Code.
+2. Install the **Live Server** extension if you do not already have it.
+3. In the VS Code Explorer, right-click `index.html` and choose **Open with Live Server**.
+4. The app opens in your browser. Use **Log a match** to record a result.
+
+Use Live Server rather than opening the file directly if your browser blocks local storage for `file://` pages.
+
+## Run the feature checks
+
+With Live Server running, open `tests.html` in the same browser. The page runs 11 checks covering score validation, player and match statistics, saved-data round trips, malformed data, and the example matches. The test runner uses in-memory storage and does not change your saved scorebook.
+
+Also manually check the app:
+
+1. Filter recent matches using **George**, **Amy**, and **Together**.
+2. Log a match with George and Amy together, then another with one of them and a named partner.
+3. Confirm the result, player stats, and dashboard stats update.
+4. Reload the page and confirm the matches are still present.
+5. Try an invalid set score and confirm the form explains what needs fixing.
+6. Choose **Restore demo** and confirm the saved matches are cleared only after accepting the prompt.
+
+## Match score format
+
+Enter games for your side first, separated by commas: `6-4, 3-6, 6-2`. The app accepts completed two- or three-set best-of-three matches and calculates the winner. Enter exactly two opponent names separated by a comma.
+
+## Project files
+
+- `index.html` — app layout and match-entry form.
+- `styles.css` — responsive visual design and layout.
+- `app.js` — browser interactions, rendering, and local persistence.
+- `domain.js` — match validation, scoring, statistics, and storage helpers.
+- `tests.html` and `tests.js` — browser-based feature checks.

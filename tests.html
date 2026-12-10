@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Padel Hub — Feature checks</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+      body { padding: 32px 0; }
+      .checks { padding: 26px; border: 1px solid #e3e9de; border-radius: 5px; background: white; }
+      .checks h1 { margin-bottom: 8px; font: 700 28px Manrope, sans-serif; }
+      .checks p { color: #718078; font-size: 12px; }
+      #test-results { padding-left: 0; list-style: none; }
+      #test-results li { margin: 8px 0; padding: 10px 12px; border-radius: 3px; background: #eef5e5; color: #42622d; font-size: 12px; }
+      #test-results li.fail { background: #fbefeb; color: #8f4e3e; }
+      #test-summary { margin-top: 18px; font-weight: 700; }
+    </style>
+    <script src="domain.js" defer></script>
+    <script src="tests.js" defer></script>
+  </head>
+  <body>
+    <main class="page-wrap checks">
+      <p class="eyebrow eyebrow-dark">PADEL HUB · TEST RUNNER</p>
+      <h1>Feature checks</h1>
+      <p>These checks exercise score rules, player stats, saved data, and example matches.</p>
+      <ul id="test-results" aria-live="polite"></ul>
+      <p id="test-summary" role="status">Running checks…</p>
+    </main>
+  </body>
+</html>
