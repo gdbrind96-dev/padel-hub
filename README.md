@@ -2,6 +2,10 @@
 
 A mobile-first padel match tracker for George and Amy. Log matches, see recent results, and follow each player's stats from one personal scorebook.
 
+## Live version
+
+Try [Padel Hub V1](https://gdbrind96-dev.github.io/padel-hub/) or view the [v1.0.0 GitHub release](https://github.com/gdbrind96-dev/padel-hub/releases/tag/v1.0.0). The site is published with GitHub Pages from the `main` branch.
+
 ## What it does
 
 - Shows example matches, season stats, and player profiles for George and Amy.
