@@ -157,15 +157,55 @@
     return ourSetsWon === 2;
   }
 
+  function getScoreStats(matches) {
+    let setsWon = 0;
+    let setsPlayed = 0;
+    let gamesWon = 0;
+    let gamesPlayed = 0;
+    let deciderWins = 0;
+    let deciderLosses = 0;
+
+    matches.forEach(function (match) {
+      match.ourSets.forEach(function (set) {
+        setsWon += set[0] > set[1] ? 1 : 0;
+        setsPlayed += 1;
+        gamesWon += set[0];
+        gamesPlayed += set[0] + set[1];
+      });
+      if (match.ourSets.length === 3) {
+        if (isWin(match)) {
+          deciderWins += 1;
+        } else {
+          deciderLosses += 1;
+        }
+      }
+    });
+
+    const decidersPlayed = deciderWins + deciderLosses;
+    return {
+      setsWon: setsWon,
+      setsPlayed: setsPlayed,
+      setsWinRate: setsPlayed ? Math.round((setsWon / setsPlayed) * 100) : 0,
+      gamesWon: gamesWon,
+      gamesPlayed: gamesPlayed,
+      gamesWinRate: gamesPlayed ? Math.round((gamesWon / gamesPlayed) * 100) : 0,
+      thirdSetDeciders: {
+        wins: deciderWins,
+        losses: deciderLosses,
+        played: decidersPlayed
+      }
+    };
+  }
+
   function getPlayerStats(matches, player) {
     const played = matches.filter(function (match) { return match.players.indexOf(player) !== -1; });
     const wins = played.filter(isWin).length;
-    return {
+    return Object.assign({
       matches: played.length,
       wins: wins,
       losses: played.length - wins,
       winRate: played.length ? Math.round((wins / played.length) * 100) : 0
-    };
+    }, getScoreStats(played));
   }
 
   function getSummary(matches) {
@@ -183,14 +223,43 @@
       }
       streak += 1;
     }
-    return {
+    return Object.assign({
       matches: ordered.length,
       wins: wins,
       losses: ordered.length - wins,
       winRate: ordered.length ? Math.round((wins / ordered.length) * 100) : 0,
       streak: streak,
       streakWon: streakResult
-    };
+    }, getScoreStats(ordered));
+  }
+
+  function updateMatch(matches, matchId, input) {
+    if (!Array.isArray(matches) || typeof matchId !== "string" || !matchId) {
+      throw new Error("The match to edit could not be found.");
+    }
+
+    const safeMatches = matches.map(validateMatch);
+    const matchIndex = safeMatches.findIndex(function (match) { return match.id === matchId; });
+    if (matchIndex === -1) {
+      throw new Error("The match to edit could not be found.");
+    }
+
+    const updatedMatch = createMatch(input);
+    updatedMatch.id = matchId;
+    safeMatches[matchIndex] = validateMatch(updatedMatch);
+    return safeMatches;
+  }
+
+  function removeMatch(matches, matchId) {
+    if (!Array.isArray(matches) || typeof matchId !== "string" || !matchId) {
+      throw new Error("The match to delete could not be found.");
+    }
+    const safeMatches = matches.map(validateMatch);
+    const remaining = safeMatches.filter(function (match) { return match.id !== matchId; });
+    if (remaining.length === safeMatches.length) {
+      throw new Error("The match to delete could not be found.");
+    }
+    return remaining;
   }
 
   function filterMatches(matches, filters) {
@@ -295,6 +364,8 @@
     isWin: isWin,
     getPlayerStats: getPlayerStats,
     getSummary: getSummary,
+    updateMatch: updateMatch,
+    removeMatch: removeMatch,
     filterMatches: filterMatches,
     loadMatches: loadMatches,
     saveMatches: saveMatches,

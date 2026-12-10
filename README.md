@@ -7,15 +7,18 @@ A mobile-first padel match tracker for George and Amy. Log matches, see recent r
 - Shows example matches, season stats, and player profiles for George and Amy.
 - Records matches with George and Amy together, or either player with another partner.
 - Classifies matches as League, Friendly, Tournament, or Coaching, and tracks the court, date, opponents, set scores, optional tactical notes, and result.
+- Edits or deletes saved matches, and copies a clean share message from recent match cards.
 - Filters match history by George, Amy, pair, and match type.
-- Calculates match counts, wins, win rates, and the current streak from the scorebook.
+- Calculates match counts, win rates, sets won percentage, games won percentage, and third-set decider records for each player.
 - Saves your matches in this browser using local storage.
 - Exports a versioned JSON backup and imports backups, skipping duplicate match IDs.
 
 The initial matches are examples for preview only; they are not live results. Saving your first match starts a new personal scorebook and replaces the examples. Your saved matches stay in this browser and are not shared or synced to another device. **Restore demo** clears the saved matches in this browser and brings the examples back.
+Example matches are read-only; once you log or import your own scorebook, each match can be edited or deleted after confirmation.
 
 Older saved matches without a type load as **Friendly**; missing tactical notes load as blank.
 Export JSON downloads `padel-hub-backup-YYYY-MM-DD.json` with a schema version and export timestamp. Importing merges matches by ID, skips duplicates, and leaves the scorebook unchanged if the file is invalid.
+Set and game percentages are won out of all sets or games played; third-set records count match wins and losses only for matches that reached a third set.
 
 Playtomic, court availability, tournaments, and Americano sessions are not part of this first version.
 
@@ -32,7 +35,7 @@ Use Live Server rather than opening the file directly if your browser blocks loc
 
 ## Run the feature checks
 
-With Live Server running, open `tests.html` in the same browser. The page runs 17 checks covering score validation, match-type filtering, backward-compatible saved data, JSON backup round-trips, duplicate skipping, malformed backups, player statistics, and example matches. The test runner uses in-memory storage and does not change your saved scorebook.
+With Live Server running, open `tests.html` in the same browser. The page runs 20 checks covering score validation, match-type filtering, match editing and deletion, backward-compatible saved data, JSON backup round-trips, duplicate skipping, malformed backups, player statistics, and example matches. The test runner uses in-memory storage and does not change your saved scorebook.
 
 Also manually check the app:
 
@@ -44,6 +47,8 @@ Also manually check the app:
 6. Choose **Restore demo** and confirm the saved matches are cleared only after accepting the prompt.
 7. Export a backup, import it, and import it again to confirm duplicates are skipped.
 8. Try importing invalid JSON and confirm the error banner appears without changing the scorebook.
+9. Edit a saved match and confirm its card and player stats update; copy its result message.
+10. Delete a saved match and confirm it is removed only after accepting the confirmation.
 
 ## Match score format
 

@@ -14,7 +14,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+body { margin: 0; background: var(--paper); color: var(--ink); }
 button, input { font: inherit; }
 button { cursor: pointer; }
 .page-wrap { width: min(100% - 64px, 1232px); margin: 0 auto; }
@@ -101,7 +101,7 @@ h1, h2, h3, p { margin-top: 0; }
 .match-type-filter:focus-visible { outline: 3px solid #b9d796; outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .match-list { display: grid; gap: 8px; }
-.match-card { display: grid; grid-template-columns: minmax(125px, .75fr) minmax(210px, 1.45fr) auto auto; grid-template-areas: "meta teams score result" "notes notes notes notes"; align-items: center; gap: 9px 16px; min-height: 77px; padding: 12px 18px; border: 1px solid #e7ebe5; border-radius: 4px; background: white; }
+.match-card { display: grid; grid-template-columns: minmax(125px, .75fr) minmax(210px, 1.45fr) auto auto; grid-template-areas: "meta teams score result" "notes notes notes notes" "actions actions actions actions"; align-items: center; gap: 9px 16px; min-height: 77px; padding: 12px 18px; border: 1px solid #e7ebe5; border-radius: 4px; background: white; }
 .match-meta { grid-area: meta; display: flex; flex-direction: column; gap: 4px; }
 .match-date { display: flex; flex-direction: column; gap: 4px; }
 .match-date strong { font-family: Manrope, sans-serif; font-size: 11px; font-weight: 700; }
@@ -119,6 +119,12 @@ h1, h2, h3, p { margin-top: 0; }
 .result-pill.loss { background: #f4ece7; color: #9c6246; }
 .match-type-badge { padding: 5px 7px; border: 1px solid #e5ebe0; border-radius: 3px; background: #f8faf6; color: #75876a; font-size: 8px; font-weight: 600; white-space: nowrap; }
 .match-notes { grid-area: notes; margin: 0; padding-top: 7px; border-top: 1px solid #eff2ed; color: #78847b; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.match-actions { grid-area: actions; display: flex; justify-content: flex-end; gap: 5px; }
+.match-action { padding: 4px 7px; border: 0; border-radius: 3px; background: transparent; color: #7d8981; font-size: 9px; font-weight: 600; }
+.match-action:hover { background: #f2f5ef; color: #354d3d; }
+.match-action-delete { color: #a17869; }
+.match-action-delete:hover { background: #fbf0ec; color: #995d4c; }
+.match-action:focus-visible { outline: 2px solid #9bbd78; outline-offset: 1px; }
 .empty-state { padding: 35px 20px; border: 1px dashed #d6ddd4; border-radius: 4px; color: #7d8981; text-align: center; font-size: 12px; line-height: 1.7; }
 .empty-state strong { display: block; margin-bottom: 3px; color: var(--ink); font-family: Manrope, sans-serif; font-size: 15px; }
 .players-section { margin-top: 50px; }
@@ -151,6 +157,10 @@ h1, h2, h3, p { margin-top: 0; }
 .player-card-bottom span { color: #939d95; font-size: 8px; }
 .player-tag { margin-left: auto; color: #88948b; font-size: 8px; font-weight: 700; letter-spacing: .8px; }
 .player-tag span { margin-left: 4px; color: #72934e; font-size: 11px; }
+.player-card-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 0 15px; border-top: 1px solid #edf0eb; }
+.player-card-metrics > div { display: flex; flex-direction: column; gap: 4px; }
+.player-card-metrics strong { color: #354b3c; font-family: Manrope, sans-serif; font-size: 12px; }
+.player-card-metrics span { color: #939d95; font-size: 7px; font-weight: 700; letter-spacing: .5px; }
 .footer { min-height: 82px; display: flex; align-items: center; justify-content: space-between; margin-top: 43px; border-top: 1px solid #dfe5dc; }
 .footer-brand .brand-mark { color: #50714c; font-size: 22px; }
 .footer-brand .brand-name { font-size: 15px; }
@@ -214,7 +224,7 @@ h1, h2, h3, p { margin-top: 0; }
   .filter-button { min-width: 0; flex: 1; padding-inline: 5px; }
   .match-type-filter-label { flex: 0 0 116px; }
   .match-type-filter { width: 100%; min-width: 0; }
-  .match-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "meta score" "teams result" "notes notes"; gap: 8px 12px; padding: 13px; }
+  .match-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "meta score" "teams result" "notes notes" "actions actions"; gap: 8px 12px; padding: 13px; }
   .match-date span { display: none; }
   .match-result { align-self: center; }
   .player-grid { grid-template-columns: 1fr; }

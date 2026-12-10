@@ -96,6 +96,45 @@
     const stats = domain.getPlayerStats([georgeWin, amyLoss], "Amy");
     equal([stats.matches, stats.wins, stats.losses, stats.winRate], [2, 1, 1, 50]);
   });
+  check("player and summary stats calculate set, game, and third-set records", function () {
+    const playerStats = domain.getPlayerStats([georgeWin, amyLoss], "Amy");
+    equal([
+      playerStats.setsWon, playerStats.setsPlayed, playerStats.setsWinRate,
+      playerStats.gamesWon, playerStats.gamesPlayed, playerStats.gamesWinRate,
+      playerStats.thirdSetDeciders
+    ], [2, 5, 40, 22, 46, 48, { wins: 1, losses: 0, played: 1 }]);
+
+    const summary = domain.getSummary([georgeWin, amyLoss]);
+    equal([summary.setsWinRate, summary.gamesWinRate, summary.thirdSetDeciders],
+      [40, 48, { wins: 1, losses: 0, played: 1 }]);
+
+    const demoStats = domain.getPlayerStats(
+      domain.createDemoMatches(new Date("2026-10-20T12:00:00")), "George");
+    equal(demoStats.thirdSetDeciders, { wins: 1, losses: 1, played: 2 });
+    const emptyStats = domain.getPlayerStats([], "Amy");
+    equal([emptyStats.setsWinRate, emptyStats.gamesWinRate, emptyStats.thirdSetDeciders],
+      [0, 0, { wins: 0, losses: 0, played: 0 }]);
+  });
+  check("editing a match preserves its ID and updates its validated details", function () {
+    const edited = domain.updateMatch([georgeWin, amyLoss], georgeWin.id, {
+      date: "2026-10-12",
+      venue: "Northside Courts",
+      players: ["George"],
+      partner: "Alex",
+      opponents: "Mia, Sam",
+      score: "6-1, 6-2",
+      matchType: "League",
+      notes: "More patient at the net."
+    });
+    equal([edited.length, edited[0].id, edited[0].venue, edited[0].matchType, edited[0].notes],
+      [2, georgeWin.id, "Northside Courts", "League", "More patient at the net."]);
+    throws(function () { domain.updateMatch([amyLoss], georgeWin.id, {}); }, "could not be found");
+  });
+  check("deleting a match leaves the other scorebook entries intact", function () {
+    const remaining = domain.removeMatch([georgeWin, amyLoss], georgeWin.id);
+    equal(remaining.map(function (match) { return match.id; }), [amyLoss.id]);
+    throws(function () { domain.removeMatch(remaining, georgeWin.id); }, "could not be found");
+  });
   check("summary calculates win rate and current streak", function () {
     const stats = domain.getSummary([amyLoss, georgeWin]);
     equal([stats.matches, stats.wins, stats.winRate, stats.streak, stats.streakWon], [2, 1, 50, 1, true]);

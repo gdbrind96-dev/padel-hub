@@ -10,6 +10,7 @@
     loadError: false,
     playerFilter: "all",
     matchTypeFilter: "all",
+    editingMatchId: null,
     toastTimer: null
   };
 
@@ -90,8 +91,106 @@
     byId(prefix + "-rate").textContent = String(stats.winRate);
     byId(prefix + "-played").textContent = String(stats.matches);
     byId(prefix + "-wins").textContent = String(stats.wins);
+    byId(prefix + "-sets-rate").textContent = String(stats.setsWinRate) + "%";
+    byId(prefix + "-games-rate").textContent = String(stats.gamesWinRate) + "%";
+    byId(prefix + "-deciders").textContent =
+      stats.thirdSetDeciders.wins + "–" + stats.thirdSetDeciders.losses;
     byId(prefix + "-ring").style.setProperty("--rate", stats.winRate + "%");
     byId(prefix + "-ring").setAttribute("aria-label", player + " win rate: " + stats.winRate + " percent");
+  }
+
+  function copyWithDocument(text) {
+    return new Promise(function (resolve, reject) {
+      const field = element("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.setAttribute("aria-hidden", "true");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      try {
+        document.body.appendChild(field);
+        field.select();
+        if (!document.execCommand("copy")) {
+          throw new Error("Clipboard access is unavailable.");
+        }
+        resolve();
+      } catch (error) {
+        reject(error);
+      } finally {
+        field.remove();
+      }
+    });
+  }
+
+  function copyText(text) {
+    try {
+      if (window.navigator.clipboard && window.navigator.clipboard.writeText) {
+        return Promise.resolve(window.navigator.clipboard.writeText(text)).catch(function () {
+          return copyWithDocument(text);
+        });
+      }
+      return copyWithDocument(text);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  function shareMatch(match) {
+    const result = outcome(match) === "W" ? "Win" : "Loss";
+    const message = "🎾 " + ownTeam(match) + " vs " + match.opponents.join(" & ") + "\n" +
+      "Score: " + match.ourSets.map(function (set) { return set[0] + "-" + set[1]; }).join(", ") +
+      " — " + result + "\n" +
+      match.matchType + " · " + match.venue + " · " +
+      dateLabel(match.date, { month: "long", day: "numeric", year: "numeric" });
+    copyText(message).then(function () {
+      showToast("Match message copied.");
+    }).catch(function () {
+      showToast("Couldn't copy the match message. Check your browser's clipboard permissions.");
+    });
+  }
+
+  function beginEdit(match) {
+    if (state.isDemo || !state.storageAvailable) {
+      return;
+    }
+    const form = byId("match-form");
+    state.editingMatchId = match.id;
+    form.elements.namedItem("matchType").value = match.matchType;
+    form.elements.namedItem("date").value = match.date;
+    form.elements.namedItem("venue").value = match.venue;
+    form.elements.namedItem("partner").value = match.partner;
+    form.elements.namedItem("opponents").value = match.opponents.join(", ");
+    form.elements.namedItem("score").value = match.ourSets.map(function (set) {
+      return set[0] + "-" + set[1];
+    }).join(", ");
+    form.elements.namedItem("notes").value = match.notes;
+    form.querySelectorAll('input[name="players"]').forEach(function (checkbox) {
+      checkbox.checked = match.players.indexOf(checkbox.value) !== -1;
+    });
+    byId("dialog-kicker").textContent = "EDIT THE SCOREBOOK";
+    byId("dialog-title-text").textContent = "Edit match";
+    byId("save-match").textContent = "Save changes";
+    byId("form-error").hidden = true;
+    byId("match-dialog").showModal();
+    form.elements.namedItem("date").focus();
+  }
+
+  function deleteMatch(match) {
+    if (state.isDemo || !state.storageAvailable) {
+      return;
+    }
+    if (!window.confirm("Delete this match from your scorebook? This cannot be undone.")) {
+      return;
+    }
+    try {
+      const nextMatches = Domain.removeMatch(state.matches, match.id);
+      Domain.saveMatches(state.storage, nextMatches);
+      state.matches = nextMatches;
+      render();
+      showToast("Match deleted.");
+    } catch (error) {
+      showToast("Could not delete the match: " + error.message);
+    }
   }
 
   function createMatchCard(match) {
@@ -130,6 +229,26 @@
     if (match.notes) {
       card.appendChild(element("p", "match-notes", match.notes));
     }
+    const actions = element("div", "match-actions");
+    const copyButton = element("button", "match-action", "Copy");
+    copyButton.type = "button";
+    copyButton.setAttribute("aria-label", "Copy match result to clipboard");
+    copyButton.addEventListener("click", function () { shareMatch(match); });
+    actions.appendChild(copyButton);
+    if (!state.isDemo && state.storageAvailable) {
+      const editButton = element("button", "match-action", "Edit");
+      editButton.type = "button";
+      editButton.setAttribute("aria-label", "Edit this match");
+      editButton.addEventListener("click", function () { beginEdit(match); });
+      actions.appendChild(editButton);
+
+      const deleteButton = element("button", "match-action match-action-delete", "Delete");
+      deleteButton.type = "button";
+      deleteButton.setAttribute("aria-label", "Delete this match");
+      deleteButton.addEventListener("click", function () { deleteMatch(match); });
+      actions.appendChild(deleteButton);
+    }
+    card.appendChild(actions);
     return card;
   }
 
@@ -187,9 +306,23 @@
     renderMatches();
   }
 
-  function closeDialog() {
-    byId("match-dialog").close();
+  function resetMatchForm() {
     byId("form-error").hidden = true;
+    const form = byId("match-form");
+    form.reset();
+    byId("match-date").value = today();
+    state.editingMatchId = null;
+    byId("dialog-kicker").textContent = "ADD TO THE SCOREBOOK";
+    byId("dialog-title-text").textContent = "Log a match";
+    byId("save-match").textContent = "Save match";
+  }
+
+  function closeDialog() {
+    const dialog = byId("match-dialog");
+    if (dialog.open) {
+      dialog.close();
+    }
+    resetMatchForm();
   }
 
   function handleSubmit(event) {
@@ -203,7 +336,7 @@
       if (!state.storageAvailable) {
         throw new Error("Browser storage is unavailable. Open the app through a local web server and try again.");
       }
-      const match = Domain.createMatch({
+      const matchInput = {
         date: data.get("date"),
         venue: data.get("venue"),
         players: data.getAll("players"),
@@ -212,8 +345,13 @@
         score: data.get("score"),
         matchType: data.get("matchType"),
         notes: data.get("notes")
-      });
-      const nextMatches = state.isDemo ? [match] : [match].concat(state.matches);
+      };
+      const wasEditing = Boolean(state.editingMatchId);
+      const nextMatches = wasEditing ?
+        Domain.updateMatch(state.matches, state.editingMatchId, matchInput) :
+        (state.isDemo ?
+          [Domain.createMatch(matchInput)] :
+          [Domain.createMatch(matchInput)].concat(state.matches));
       Domain.saveMatches(state.storage, nextMatches);
       state.matches = nextMatches;
       state.isDemo = false;
@@ -222,10 +360,9 @@
       state.matchTypeFilter = "all";
       byId("match-type-filter").value = "all";
       render();
-      form.reset();
-      byId("match-date").value = today();
       closeDialog();
-      showToast("Match saved. Your stats are up to date.");
+      showToast(wasEditing ? "Match updated. Your stats are up to date." :
+        "Match saved. Your stats are up to date.");
     } catch (caught) {
       error.textContent = caught.message || "The match could not be saved.";
       error.hidden = false;
@@ -341,6 +478,7 @@
         showToast("Storage is unavailable, so this browser cannot save a match.");
         return;
       }
+      resetMatchForm();
       byId("match-dialog").showModal();
       byId("match-date").focus();
     });
