@@ -454,6 +454,16 @@
     }
   }
 
+  function registerServiceWorker() {
+    if (!("serviceWorker" in window.navigator)) {
+      return;
+    }
+    window.navigator.serviceWorker.register("./sw.js").catch(function (error) {
+      console.error("Padel Hub offline support could not be registered.", error);
+      showToast("Offline support could not start. Reopen the app while online to try again.");
+    });
+  }
+
   function initialize() {
     byId("match-date").value = today();
     byId("season-year").textContent = String(new Date().getFullYear());
@@ -507,6 +517,7 @@
       }
     });
     render();
+    registerServiceWorker();
   }
 
   document.addEventListener("DOMContentLoaded", initialize);

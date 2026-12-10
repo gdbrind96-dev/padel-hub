@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Padel Hub</title>
+  <rect width="512" height="512" fill="#10251f"/>
+  <rect x="30" y="30" width="452" height="452" rx="112" fill="#19372d"/>
+  <g transform="rotate(-34 224 236)">
+    <ellipse cx="224" cy="207" rx="111" ry="145" fill="#10251f" stroke="#c9f47a" stroke-width="18"/>
+    <g fill="#c9f47a" opacity=".85">
+      <circle cx="224" cy="94" r="7"/>
+      <circle cx="183" cy="137" r="7"/><circle cx="224" cy="137" r="7"/><circle cx="265" cy="137" r="7"/>
+      <circle cx="160" cy="183" r="7"/><circle cx="202" cy="183" r="7"/><circle cx="246" cy="183" r="7"/><circle cx="288" cy="183" r="7"/>
+      <circle cx="153" cy="229" r="7"/><circle cx="195" cy="229" r="7"/><circle cx="237" cy="229" r="7"/><circle cx="279" cy="229" r="7"/>
+      <circle cx="160" cy="275" r="7"/><circle cx="202" cy="275" r="7"/><circle cx="246" cy="275" r="7"/><circle cx="288" cy="275" r="7"/>
+      <circle cx="183" cy="320" r="7"/><circle cx="224" cy="320" r="7"/><circle cx="265" cy="320" r="7"/>
+    </g>
+    <path d="M224 352v91" fill="none" stroke="#c9f47a" stroke-linecap="round" stroke-width="34"/>
+    <path d="M207 414h34" fill="none" stroke="#10251f" stroke-linecap="round" stroke-width="5"/>
+  </g>
+  <circle cx="365" cy="133" r="39" fill="#c9f47a"/>
+  <path d="M347 103c18 15 28 36 29 61M381 105c-18 17-28 38-29 60" fill="none" stroke="#19372d" stroke-linecap="round" stroke-width="5"/>
+</svg>

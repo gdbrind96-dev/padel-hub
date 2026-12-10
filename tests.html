@@ -13,6 +13,7 @@
       #test-results { padding-left: 0; list-style: none; }
       #test-results li { margin: 8px 0; padding: 10px 12px; border-radius: 3px; background: #eef5e5; color: #42622d; font-size: 12px; }
       #test-results li.fail { background: #fbefeb; color: #8f4e3e; }
+      #test-results li.skip { background: #f3f1e9; color: #77705d; }
       #test-summary { margin-top: 18px; font-weight: 700; }
     </style>
     <script src="domain.js" defer></script>
@@ -22,7 +23,7 @@
     <main class="page-wrap checks">
       <p class="eyebrow eyebrow-dark">PADEL HUB · TEST RUNNER</p>
       <h1>Feature checks</h1>
-      <p>These checks cover scoring, match filters, editing and deleting, saved-data compatibility, JSON backups, player stats, and example matches.</p>
+      <p>These checks cover scoring, match filters, editing and deleting, saved-data compatibility, JSON backups, PWA install files, player stats, and example matches.</p>
       <ul id="test-results" aria-live="polite"></ul>
       <p id="test-summary" role="status">Running checks…</p>
     </main>

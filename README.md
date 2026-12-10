@@ -37,9 +37,18 @@ This is a static website built with HTML, CSS, and JavaScript. It has no package
 
 Use Live Server rather than opening the file directly if your browser blocks local storage for `file://` pages.
 
+## Add Padel Hub to your home screen
+
+Visit the [live site](https://gdbrind96-dev.github.io/padel-hub/) once while online so the app shell is cached.
+
+- **iPhone:** Open the site in Safari, tap **Share**, choose **Add to Home Screen**, then tap **Add**.
+- **Android:** Open the site in Chrome, open the menu, choose **Install app** or **Add to Home screen**, then confirm.
+
+After the first online visit, the app shell is available offline. Matches are still stored locally in the browser and are not synced between devices.
+
 ## Run the feature checks
 
-With Live Server running, open `tests.html` in the same browser. The page runs 20 checks covering score validation, match-type filtering, match editing and deletion, backward-compatible saved data, JSON backup round-trips, duplicate skipping, malformed backups, player statistics, and example matches. The test runner uses in-memory storage and does not change your saved scorebook.
+With Live Server running, open `tests.html` in the same browser. The page runs 21 checks covering score validation, match-type filtering, match editing and deletion, backward-compatible saved data, JSON backup round-trips, PWA install files, player statistics, and example matches. The test runner uses in-memory storage and does not change your saved scorebook.
 
 Also manually check the app:
 

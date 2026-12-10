@@ -5,6 +5,8 @@
   const summary = document.getElementById("test-summary");
   let passed = 0;
   let failed = 0;
+  let skipped = 0;
+  let pendingChecks = 0;
 
   function check(name, run) {
     const item = document.createElement("li");
@@ -18,6 +20,49 @@
       item.textContent = "FAIL — " + name + ": " + error.message;
     }
     results.appendChild(item);
+  }
+
+  function updateSummary() {
+    if (pendingChecks) {
+      summary.textContent = "Checking PWA assets…";
+      summary.style.color = "#42622d";
+      return;
+    }
+    if (failed) {
+      summary.textContent = failed + " failed · " + passed + " passed" +
+        (skipped ? " · " + skipped + " skipped" : "");
+    } else if (skipped) {
+      summary.textContent = passed + " passed · " + skipped + " skipped";
+    } else {
+      summary.textContent = "All " + passed + " checks passed.";
+    }
+    summary.style.color = failed ? "#8f4e3e" : "#42622d";
+  }
+
+  function checkAsync(name, run) {
+    const item = document.createElement("li");
+    results.appendChild(item);
+    if (window.location.protocol === "file:") {
+      skipped += 1;
+      item.className = "skip";
+      item.textContent = "SKIP — " + name + " (open tests.html with Live Server to check PWA files)";
+      updateSummary();
+      return;
+    }
+
+    pendingChecks += 1;
+    updateSummary();
+    Promise.resolve().then(run).then(function () {
+      passed += 1;
+      item.textContent = "PASS — " + name;
+    }, function (error) {
+      failed += 1;
+      item.className = "fail";
+      item.textContent = "FAIL — " + name + ": " + error.message;
+    }).then(function () {
+      pendingChecks -= 1;
+      updateSummary();
+    });
   }
 
   function equal(actual, expected, message) {
@@ -232,6 +277,46 @@
     }
   });
 
-  summary.textContent = failed ? failed + " failed · " + passed + " passed" : "All " + passed + " checks passed.";
-  summary.style.color = failed ? "#8f4e3e" : "#42622d";
+  checkAsync("PWA manifest and offline assets are present", function () {
+    return Promise.all([
+      fetch("./manifest.json").then(function (response) {
+        if (!response.ok) {
+          throw new Error("manifest.json could not be loaded.");
+        }
+        return response.json();
+      }),
+      fetch("./sw.js", { method: "HEAD" }).then(function (response) {
+        if (!response.ok) {
+          throw new Error("sw.js could not be loaded.");
+        }
+      })
+    ]).then(function (results) {
+      const manifest = results[0];
+      const requiredIcons = [
+        ["./icon.svg", "any", "image/svg+xml"],
+        ["./icon-192.png", "192x192", "image/png"],
+        ["./icon-512.png", "512x512", "image/png"],
+        ["./apple-touch-icon.png", "180x180", "image/png"]
+      ];
+      const hasRequiredIcons = requiredIcons.every(function (required) {
+        return manifest.icons.some(function (icon) {
+          return icon.src === required[0] && icon.sizes === required[1] && icon.type === required[2];
+        });
+      });
+      if (manifest.name !== "Padel Hub" || manifest.short_name !== "Padel Hub" ||
+        manifest.start_url !== "./index.html" || manifest.scope !== "./" ||
+        manifest.display !== "standalone" || !manifest.theme_color ||
+        !manifest.background_color || !hasRequiredIcons) {
+        throw new Error("manifest.json is missing required install fields or icons.");
+      }
+
+      return Promise.all(requiredIcons.map(function (icon) {
+        return fetch(icon[0], { method: "HEAD" }).then(function (response) {
+          if (!response.ok) {
+            throw new Error(icon[0] + " could not be loaded.");
+          }
+        });
+      }));
+    });
+  });
 }());
