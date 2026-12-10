@@ -100,17 +100,83 @@
     const stats = domain.getSummary([amyLoss, georgeWin]);
     equal([stats.matches, stats.wins, stats.winRate, stats.streak, stats.streakWon], [2, 1, 50, 1, true]);
   });
+  check("match type filters combine with player filters", function () {
+    const samples = domain.createDemoMatches(new Date("2026-10-20T12:00:00"));
+    const league = domain.filterMatches(samples, { player: "all", matchType: "League" });
+    const amyFriendly = domain.filterMatches(samples, { player: "Amy", matchType: "Friendly" });
+    equal(league.map(function (match) { return match.id; }), ["demo-2"]);
+    equal(amyFriendly.map(function (match) { return match.id; }), ["demo-1"]);
+  });
+  check("match type and notes are validated", function () {
+    const match = domain.createMatch({
+      date: "2026-10-10", venue: "Northside", players: ["George", "Amy"], partner: "",
+      opponents: "Mia, Sam", score: "6-4, 6-3", matchType: "Tournament", notes: "  Work on lobs.  "
+    });
+    equal([match.matchType, match.notes], ["Tournament", "Work on lobs."]);
+    throws(function () {
+      domain.createMatch({
+        date: "2026-10-10", venue: "Northside", players: ["George", "Amy"], partner: "",
+        opponents: "Mia, Sam", score: "6-4, 6-3", matchType: "Casual"
+      });
+    }, "valid match type");
+    throws(function () {
+      domain.createMatch({
+        date: "2026-10-10", venue: "Northside", players: ["George", "Amy"], partner: "",
+        opponents: "Mia, Sam", score: "6-4, 6-3", notes: 42
+      });
+    }, "500 characters or fewer");
+  });
   check("saved matches round-trip through browser storage", function () {
     const storage = memoryStorage();
     domain.saveMatches(storage, [georgeWin]);
     const loaded = domain.loadMatches(storage);
-    equal([loaded.length, loaded[0].id, loaded[0].ourSets], [1, georgeWin.id, georgeWin.ourSets]);
+    equal([loaded.length, loaded[0].id, loaded[0].ourSets, loaded[0].matchType, loaded[0].notes],
+      [1, georgeWin.id, georgeWin.ourSets, "Friendly", ""]);
   });
   check("missing saved data is distinct from an empty saved scorebook", function () {
     equal(domain.loadMatches(memoryStorage()), null);
     const storage = memoryStorage();
     domain.saveMatches(storage, []);
     equal(domain.loadMatches(storage), []);
+  });
+  check("legacy saved matches default missing type and notes safely", function () {
+    const missingBoth = Object.assign({}, georgeWin);
+    delete missingBoth.matchType;
+    delete missingBoth.notes;
+    const missingNotes = Object.assign({}, amyLoss, { matchType: "League" });
+    delete missingNotes.notes;
+    const storage = memoryStorage(JSON.stringify({
+      version: 1,
+      matches: [missingBoth, missingNotes]
+    }));
+    const loaded = domain.loadMatches(storage);
+    equal(loaded.map(function (match) { return [match.matchType, match.notes]; }),
+      [["Friendly", ""], ["League", ""]]);
+  });
+  check("JSON backup export and import round-trip matches", function () {
+    const source = [georgeWin, amyLoss];
+    const rawBackup = domain.exportScorebook(source);
+    const backup = JSON.parse(rawBackup);
+    equal(backup.schemaVersion, 1);
+    if (Number.isNaN(new Date(backup.exportedAt).getTime())) {
+      throw new Error("Export timestamp is not valid.");
+    }
+    const result = domain.importScorebook(rawBackup, []);
+    equal([result.matches, result.importedCount, result.duplicateCount], [source, 2, 0]);
+  });
+  check("JSON backup import skips existing and repeated match IDs", function () {
+    const rawBackup = domain.exportScorebook([georgeWin, amyLoss, amyLoss]);
+    const result = domain.importScorebook(rawBackup, [georgeWin]);
+    equal([result.matches.map(function (match) { return match.id; }), result.importedCount, result.duplicateCount],
+      [[georgeWin.id, amyLoss.id], 1, 2]);
+  });
+  check("malformed and unsupported JSON backups are rejected", function () {
+    throws(function () { domain.importScorebook("{not-json", []); }, "not valid JSON");
+    const wrongVersion = JSON.stringify({ schemaVersion: 99, exportedAt: new Date().toISOString(), matches: [] });
+    throws(function () { domain.importScorebook(wrongVersion, []); }, "not a supported");
+    const invalidMatch = JSON.parse(domain.exportScorebook([georgeWin]));
+    invalidMatch.matches[0].matchType = "Casual";
+    throws(function () { domain.importScorebook(JSON.stringify(invalidMatch), []); }, "valid match type");
   });
   check("malformed saved data reports an error instead of being silently replaced", function () {
     throws(function () { domain.loadMatches(memoryStorage("{not-json")); }, "could not be read");
@@ -119,8 +185,11 @@
     const samples = domain.createDemoMatches(new Date("2026-10-20T12:00:00"));
     equal(samples.length, 5);
     if (!samples.some(function (match) { return match.players.length === 2; }) ||
-      !samples.some(function (match) { return match.players.length === 1; })) {
-      throw new Error("Expected both together and separate-player examples.");
+      !samples.some(function (match) { return match.players.length === 1; }) ||
+      samples.some(function (match) {
+        return domain.MATCH_TYPES.indexOf(match.matchType) === -1 || typeof match.notes !== "string";
+      })) {
+      throw new Error("Expected pair and separate-player examples with valid match metadata.");
     }
   });
 

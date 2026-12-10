@@ -8,7 +8,8 @@
     storageAvailable: true,
     storage: null,
     loadError: false,
-    filter: "all",
+    playerFilter: "all",
+    matchTypeFilter: "all",
     toastTimer: null
   };
 
@@ -44,6 +45,13 @@
     byId("data-notice-text").textContent = message;
     byId("restore-demo").hidden = !showRestore;
     notice.hidden = !message;
+  }
+
+  function showBackupStatus(message, isError) {
+    const status = byId("backup-status");
+    status.textContent = message;
+    status.classList.toggle("is-error", Boolean(isError));
+    status.hidden = false;
   }
 
   function today() {
@@ -88,9 +96,12 @@
 
   function createMatchCard(match) {
     const card = element("article", "match-card");
+    const meta = element("div", "match-meta");
     const date = element("div", "match-date");
     date.appendChild(element("strong", "", dateLabel(match.date, { month: "short", day: "numeric", year: "numeric" })));
     date.appendChild(element("span", "", dateLabel(match.date, { weekday: "long" })));
+    meta.appendChild(date);
+    meta.appendChild(element("span", "match-venue", match.venue));
 
     const teams = element("div", "match-teams");
     const ownLine = element("div", "team-line");
@@ -102,7 +113,6 @@
     teams.appendChild(ownLine);
     teams.appendChild(opponentLine);
 
-    const venue = element("div", "match-venue", match.venue);
     const scores = element("div", "match-score");
     match.ourSets.forEach(function (set) {
       const won = set[0] > set[1];
@@ -110,26 +120,25 @@
     });
 
     const result = element("div", "match-result");
-    result.appendChild(element("span", "match-type", match.players.length === 2 ? "DOUBLES" : "PARTNER"));
     result.appendChild(element("span", "result-pill" + (outcome(match) === "L" ? " loss" : ""), outcome(match)));
+    result.appendChild(element("span", "match-type-badge", match.matchType));
 
-    card.appendChild(date);
+    card.appendChild(meta);
     card.appendChild(teams);
-    card.appendChild(venue);
     card.appendChild(scores);
     card.appendChild(result);
+    if (match.notes) {
+      card.appendChild(element("p", "match-notes", match.notes));
+    }
     return card;
   }
 
   function visibleMatches() {
     const sorted = state.matches.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
-    if (state.filter === "pair") {
-      return sorted.filter(function (match) { return match.players.length === 2; });
-    }
-    if (state.filter === "George" || state.filter === "Amy") {
-      return sorted.filter(function (match) { return match.players.indexOf(state.filter) !== -1; });
-    }
-    return sorted;
+    return Domain.filterMatches(sorted, {
+      player: state.playerFilter,
+      matchType: state.matchTypeFilter
+    });
   }
 
   function renderMatches() {
@@ -163,13 +172,18 @@
     }
   }
 
-  function setFilter(filter) {
-    state.filter = filter;
+  function setPlayerFilter(filter) {
+    state.playerFilter = filter;
     document.querySelectorAll(".filter-button").forEach(function (button) {
       const isActive = button.dataset.filter === filter;
       button.classList.toggle("is-active", isActive);
       button.setAttribute("aria-pressed", String(isActive));
     });
+    renderMatches();
+  }
+
+  function setMatchTypeFilter(matchType) {
+    state.matchTypeFilter = matchType;
     renderMatches();
   }
 
@@ -195,14 +209,18 @@
         players: data.getAll("players"),
         partner: data.get("partner"),
         opponents: data.get("opponents"),
-        score: data.get("score")
+        score: data.get("score"),
+        matchType: data.get("matchType"),
+        notes: data.get("notes")
       });
       const nextMatches = state.isDemo ? [match] : [match].concat(state.matches);
       Domain.saveMatches(state.storage, nextMatches);
       state.matches = nextMatches;
       state.isDemo = false;
       state.loadError = false;
-      setFilter("all");
+      setPlayerFilter("all");
+      state.matchTypeFilter = "all";
+      byId("match-type-filter").value = "all";
       render();
       form.reset();
       byId("match-date").value = today();
@@ -228,6 +246,74 @@
       showToast("Example scorebook restored.");
     } catch (error) {
       setNotice("Your saved matches could not be cleared. " + error.message, true);
+    }
+  }
+
+  function exportBackup() {
+    try {
+      const filename = "padel-hub-backup-" + today() + ".json";
+      const backup = Domain.exportScorebook(state.matches);
+      const url = window.URL.createObjectURL(new Blob([backup], { type: "application/json" }));
+      const link = element("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+      showBackupStatus("Exported " + state.matches.length + " matches as " + filename + ".", false);
+    } catch (error) {
+      showBackupStatus("Export failed: " + error.message, true);
+    }
+  }
+
+  function importFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) {
+      return;
+    }
+    if (!state.storageAvailable) {
+      showBackupStatus("Browser storage is unavailable, so an imported scorebook cannot be saved.", true);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.addEventListener("load", function () {
+      try {
+        if (typeof reader.result !== "string") {
+          throw new Error("The selected file could not be read as text.");
+        }
+        const existingMatches = state.isDemo ? [] : state.matches;
+        const result = Domain.importScorebook(reader.result, existingMatches);
+        Domain.saveMatches(state.storage, result.matches);
+        state.matches = result.matches;
+        state.isDemo = false;
+        state.loadError = false;
+        setPlayerFilter("all");
+        state.matchTypeFilter = "all";
+        byId("match-type-filter").value = "all";
+        render();
+
+        const importedLabel = result.importedCount === 1 ? "match" : "matches";
+        let message = "Imported " + result.importedCount + " " + importedLabel + ".";
+        if (result.duplicateCount) {
+          const duplicateLabel = result.duplicateCount === 1 ? "duplicate" : "duplicates";
+          message += " Skipped " + result.duplicateCount + " " + duplicateLabel + ".";
+        }
+        showBackupStatus(message, false);
+      } catch (error) {
+        showBackupStatus("Import failed: " + error.message, true);
+      }
+    });
+    reader.addEventListener("error", function () {
+      showBackupStatus("Import failed: the selected file could not be read.", true);
+    });
+    try {
+      reader.readAsText(file);
+    } catch (error) {
+      showBackupStatus("Import failed: " + error.message, true);
     }
   }
 
@@ -262,8 +348,20 @@
     byId("cancel-dialog").addEventListener("click", closeDialog);
     byId("match-form").addEventListener("submit", handleSubmit);
     byId("restore-demo").addEventListener("click", restoreDemo);
+    byId("export-json").addEventListener("click", exportBackup);
+    byId("import-json").addEventListener("click", function () {
+      if (!state.storageAvailable) {
+        showBackupStatus("Browser storage is unavailable, so an imported scorebook cannot be saved.", true);
+        return;
+      }
+      byId("import-json-file").click();
+    });
+    byId("import-json-file").addEventListener("change", importFile);
     document.querySelectorAll(".filter-button").forEach(function (button) {
-      button.addEventListener("click", function () { setFilter(button.dataset.filter); });
+      button.addEventListener("click", function () { setPlayerFilter(button.dataset.filter); });
+    });
+    byId("match-type-filter").addEventListener("change", function (event) {
+      setMatchTypeFilter(event.target.value);
     });
     byId("match-dialog").addEventListener("click", function (event) {
       if (event.target === byId("match-dialog")) {

@@ -3,6 +3,8 @@
 
   const STORAGE_KEY = "padel-hub.matches.v1";
   const PLAYERS = ["George", "Amy"];
+  const MATCH_TYPES = ["League", "Friendly", "Tournament", "Coaching"];
+  const BACKUP_SCHEMA_VERSION = 1;
 
   function localDateString(date) {
     const year = date.getFullYear();
@@ -19,11 +21,11 @@
 
   function createDemoMatches(referenceDate) {
     return [
-      { id: "demo-1", date: makeDate(2, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Mia", "Sam"], ourSets: [[6, 4], [6, 3]] },
-      { id: "demo-2", date: makeDate(5, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Alex", opponents: ["Jamie", "Chris"], ourSets: [[6, 3], [4, 6], [3, 6]] },
-      { id: "demo-3", date: makeDate(8, referenceDate), venue: "Riverside Courts", players: ["Amy"], partner: "Taylor", opponents: ["Morgan", "Jess"], ourSets: [[6, 2], [6, 4]] },
-      { id: "demo-4", date: makeDate(12, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Riley", "Jordan"], ourSets: [[6, 7], [6, 4], [6, 4]] },
-      { id: "demo-5", date: makeDate(16, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Amy", opponents: ["Casey", "Robin"], ourSets: [[4, 6], [5, 7]] }
+      { id: "demo-1", date: makeDate(2, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Mia", "Sam"], ourSets: [[6, 4], [6, 3]], matchType: "Friendly", notes: "Great communication at the net." },
+      { id: "demo-2", date: makeDate(5, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Alex", opponents: ["Jamie", "Chris"], ourSets: [[6, 3], [4, 6], [3, 6]], matchType: "League", notes: "Stay patient on the return." },
+      { id: "demo-3", date: makeDate(8, referenceDate), venue: "Riverside Courts", players: ["Amy"], partner: "Taylor", opponents: ["Morgan", "Jess"], ourSets: [[6, 2], [6, 4]], matchType: "Coaching", notes: "" },
+      { id: "demo-4", date: makeDate(12, referenceDate), venue: "Northside Padel", players: ["George", "Amy"], partner: "", opponents: ["Riley", "Jordan"], ourSets: [[6, 7], [6, 4], [6, 4]], matchType: "Tournament", notes: "Turn defense into attack sooner." },
+      { id: "demo-5", date: makeDate(16, referenceDate), venue: "The Padel Club", players: ["George"], partner: "Amy", opponents: ["Casey", "Robin"], ourSets: [[4, 6], [5, 7]], matchType: "Friendly", notes: "" }
     ];
   }
 
@@ -102,6 +104,14 @@
     if (!Array.isArray(match.ourSets) || match.ourSets.length < 2 || match.ourSets.length > 3) {
       throw new Error("Enter two or three set scores.");
     }
+    const matchType = match.matchType === undefined ? "Friendly" : match.matchType;
+    if (MATCH_TYPES.indexOf(matchType) === -1) {
+      throw new Error("Choose a valid match type.");
+    }
+    const notes = match.notes === undefined ? "" : match.notes;
+    if (typeof notes !== "string" || notes.length > 500) {
+      throw new Error("Tactical notes must be 500 characters or fewer.");
+    }
     const parsedScore = parseSetScore(match.ourSets.map(function (set) {
       if (!Array.isArray(set) || set.length !== 2) {
         throw new Error("A saved match contains an invalid set score.");
@@ -115,7 +125,9 @@
       players: match.players.slice(),
       partner: match.partner.trim(),
       opponents: match.opponents.map(function (name) { return name.trim(); }),
-      ourSets: parsedScore
+      ourSets: parsedScore,
+      matchType: matchType,
+      notes: notes.trim()
     };
   }
 
@@ -130,7 +142,9 @@
       players: selectedPlayers,
       partner: typeof input.partner === "string" ? input.partner.trim() : "",
       opponents: opponents,
-      ourSets: parseSetScore(input.score)
+      ourSets: parseSetScore(input.score),
+      matchType: input.matchType,
+      notes: input.notes
     };
     if (opponents.length !== 2) {
       throw new Error("Enter two opponent names separated by a comma.");
@@ -179,6 +193,17 @@
     };
   }
 
+  function filterMatches(matches, filters) {
+    const playerFilter = filters && filters.player ? filters.player : "all";
+    const matchTypeFilter = filters && filters.matchType ? filters.matchType : "all";
+    return matches.filter(function (match) {
+      const matchesPlayer = playerFilter === "all" ||
+        (playerFilter === "pair" ? match.players.length === 2 : match.players.indexOf(playerFilter) !== -1);
+      const matchType = match.matchType === undefined ? "Friendly" : match.matchType;
+      return matchesPlayer && (matchTypeFilter === "all" || matchType === matchTypeFilter);
+    });
+  }
+
   function loadMatches(storage) {
     const raw = storage.getItem(STORAGE_KEY);
     if (raw === null) {
@@ -202,6 +227,58 @@
     storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, matches: safeMatches }));
   }
 
+  function exportScorebook(matches) {
+    if (!Array.isArray(matches)) {
+      throw new Error("The scorebook must be a list of matches.");
+    }
+    return JSON.stringify({
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      matches: matches.map(validateMatch)
+    }, null, 2);
+  }
+
+  function importScorebook(rawJson, existingMatches) {
+    if (typeof rawJson !== "string") {
+      throw new Error("The selected file is not valid JSON.");
+    }
+
+    let backup;
+    try {
+      backup = JSON.parse(rawJson);
+    } catch (error) {
+      throw new Error("The selected file is not valid JSON.");
+    }
+    if (!backup || backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
+      typeof backup.exportedAt !== "string" ||
+      Number.isNaN(new Date(backup.exportedAt).getTime()) ||
+      new Date(backup.exportedAt).toISOString() !== backup.exportedAt ||
+      !Array.isArray(backup.matches)) {
+      throw new Error("This is not a supported Padel Hub backup.");
+    }
+    if (!Array.isArray(existingMatches)) {
+      throw new Error("The current scorebook must be a list of matches.");
+    }
+
+    const merged = existingMatches.map(validateMatch);
+    const seenIds = new Set(merged.map(function (match) { return match.id; }));
+    let duplicateCount = 0;
+    backup.matches.map(validateMatch).forEach(function (match) {
+      if (seenIds.has(match.id)) {
+        duplicateCount += 1;
+        return;
+      }
+      seenIds.add(match.id);
+      merged.push(match);
+    });
+
+    return {
+      matches: merged,
+      importedCount: backup.matches.length - duplicateCount,
+      duplicateCount: duplicateCount
+    };
+  }
+
   function clearSavedMatches(storage) {
     storage.removeItem(STORAGE_KEY);
   }
@@ -209,6 +286,7 @@
   global.PadelHubDomain = {
     STORAGE_KEY: STORAGE_KEY,
     PLAYERS: PLAYERS.slice(),
+    MATCH_TYPES: MATCH_TYPES.slice(),
     localDateString: localDateString,
     createDemoMatches: createDemoMatches,
     parseSetScore: parseSetScore,
@@ -217,8 +295,11 @@
     isWin: isWin,
     getPlayerStats: getPlayerStats,
     getSummary: getSummary,
+    filterMatches: filterMatches,
     loadMatches: loadMatches,
     saveMatches: saveMatches,
+    exportScorebook: exportScorebook,
+    importScorebook: importScorebook,
     clearSavedMatches: clearSavedMatches
   };
 }(window));

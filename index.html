@@ -62,8 +62,14 @@
         <div class="notice-row" id="data-notice" hidden>
           <span class="notice-icon" aria-hidden="true">i</span>
           <p id="data-notice-text"></p>
-          <button id="restore-demo" class="text-button" type="button" hidden>Restore demo</button>
+          <div class="notice-actions">
+            <button id="export-json" class="backup-button" type="button">Export JSON</button>
+            <button id="import-json" class="backup-button" type="button">Import JSON</button>
+            <input id="import-json-file" type="file" accept=".json,application/json" hidden>
+            <button id="restore-demo" class="text-button" type="button" hidden>Restore demo</button>
+          </div>
         </div>
+        <div class="backup-status" id="backup-status" role="status" aria-live="polite" hidden></div>
 
         <section class="stats-grid" aria-label="Your season at a glance">
           <article class="stat-card stat-card-primary">
@@ -90,11 +96,23 @@
               <p class="eyebrow eyebrow-dark">THE SCOREBOOK</p>
               <h2 id="matches-title">Recent matches<span class="heading-period">.</span></h2>
             </div>
-            <div class="filter-group" role="group" aria-label="Filter matches">
-              <button class="filter-button is-active" data-filter="all" type="button" aria-pressed="true">All</button>
-              <button class="filter-button" data-filter="George" type="button" aria-pressed="false">George</button>
-              <button class="filter-button" data-filter="Amy" type="button" aria-pressed="false">Amy</button>
-              <button class="filter-button filter-pair" data-filter="pair" type="button" aria-pressed="false">Together</button>
+            <div class="filter-controls">
+              <div class="filter-group" role="group" aria-label="Filter matches by player">
+                <button class="filter-button is-active" data-filter="all" type="button" aria-pressed="true">All</button>
+                <button class="filter-button" data-filter="George" type="button" aria-pressed="false">George</button>
+                <button class="filter-button" data-filter="Amy" type="button" aria-pressed="false">Amy</button>
+                <button class="filter-button filter-pair" data-filter="pair" type="button" aria-pressed="false">Together</button>
+              </div>
+              <label class="match-type-filter-label">
+                <span class="sr-only">Filter by match type</span>
+                <select class="match-type-filter" id="match-type-filter">
+                  <option value="all">All Types</option>
+                  <option value="League">League</option>
+                  <option value="Friendly">Friendly</option>
+                  <option value="Tournament">Tournament</option>
+                  <option value="Coaching">Coaching</option>
+                </select>
+              </label>
             </div>
           </div>
           <div class="match-list" id="match-list" aria-live="polite"></div>
@@ -156,9 +174,17 @@
       <p class="dialog-intro">The details that make every match yours.</p>
       <form id="match-form" novalidate>
         <div class="form-row">
+          <label class="field"><span>MATCH TYPE</span>
+            <select name="matchType" required>
+              <option value="League">League</option>
+              <option value="Friendly" selected>Friendly</option>
+              <option value="Tournament">Tournament</option>
+              <option value="Coaching">Coaching</option>
+            </select>
+          </label>
           <label class="field"><span>DATE</span><input id="match-date" name="date" type="date" required></label>
-          <label class="field"><span>COURT / CLUB</span><input name="venue" type="text" maxlength="60" placeholder="e.g. Northside Padel" required></label>
         </div>
+        <label class="field"><span>COURT / CLUB</span><input name="venue" type="text" maxlength="60" placeholder="e.g. Northside Padel" required></label>
         <fieldset class="field player-field">
           <legend>WHO PLAYED ON YOUR SIDE?</legend>
           <div class="checkbox-row">
@@ -172,6 +198,7 @@
         </div>
         <label class="field"><span>SET SCORES <small>(your games first; e.g. 6-4, 3-6, 6-2)</small></span><input name="score" type="text" maxlength="24" placeholder="6-4, 6-3" required aria-describedby="score-help"></label>
         <p class="field-help" id="score-help">Enter two or three sets. The match result is worked out for you.</p>
+        <label class="field"><span>TACTICAL NOTES <small>(optional, up to 500 characters)</small></span><textarea name="notes" maxlength="500" rows="3" placeholder="What worked well? What would you try next time?"></textarea></label>
         <p class="form-error" id="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button class="button button-quiet" id="cancel-dialog" type="button">Cancel</button>
